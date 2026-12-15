@@ -248,10 +248,7 @@
 
       <div id="itemList"></div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px;">
-        <button type="button" class="btn btn-navy btn-sm" id="btnCopyCodes">📋 คัดลอกเฉพาะรหัส THP</button>
-        <button type="button" class="btn btn-outline btn-sm" id="btnCopyWithNote">📋 คัดลอกพร้อมหมายเหตุ</button>
-      </div>
+      <button type="button" class="btn btn-navy btn-sm" id="btnCopyCodes" style="width:100%; margin-top:12px;">📋 คัดลอกเฉพาะรหัส THP</button>
       <a href="https://superapp-coupons.thailandpost.co.th/webreport/registerReports.html" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="width:100%; margin-top:8px; text-decoration:none; color:var(--navy);">
         🌐 เปิดเว็บกรอกรายงาน ปณท. ↗
       </a>
@@ -684,14 +681,6 @@
     document.getElementById('btnCopyCodes').addEventListener('click', () => {
       const list = getVisibleItems();
       copyText(list.map(i => i.code).join('\n'), `คัดลอก ${list.length} รหัสแล้ว`);
-    });
-
-    document.getElementById('btnCopyWithNote').addEventListener('click', () => {
-      const list = getVisibleItems();
-      const text = list.map((i, idx) =>
-        `${idx + 1}. ${i.code}${i.source ? ` (${i.source})` : ''}${i.rejected && i.rejectReason ? ` — [ไม่อนุมัติ: ${i.rejectReason}]` : ''}`
-      ).join('\n');
-      copyText(text, 'คัดลอกรหัสพร้อมหมายเหตุแล้ว');
     });
 
     renderSources();
