@@ -162,6 +162,28 @@
     }
     .del:hover { color: var(--red); }
 
+    /* History Batch Accordion */
+    .batch-card {
+      border: 1.5px solid var(--border); border-radius: 12px;
+      background: #fff; margin-bottom: 10px; overflow: hidden;
+    }
+    .batch-head {
+      padding: 11px 13px; display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; cursor: pointer; background: #f8fafc;
+    }
+    .batch-head:hover { background: var(--navy-soft); }
+    .batch-title { font-size: 14px; font-weight: 800; color: var(--navy); }
+    .batch-sub { font-size: 12px; color: var(--muted); }
+    .batch-pill {
+      background: var(--navy-soft); color: var(--navy); border: 1px solid #c7d2fe;
+      border-radius: 999px; padding: 4px 11px; font-size: 13px; font-weight: 800;
+      white-space: nowrap;
+    }
+    .batch-body {
+      display: none; padding: 10px; border-top: 1px solid var(--border); background: #fff;
+    }
+    .batch-card.open .batch-body { display: block; }
+
     .toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px);
       background: var(--navy); color: #fff; padding: 9px 16px; border-radius: 999px;
@@ -245,17 +267,20 @@
     let items = JSON.parse(localStorage.getItem(KEY_ITEMS) || '[]');
     let sources = JSON.parse(localStorage.getItem(KEY_SOURCES) || '[]');
     let currentTab = 'current'; // 'current' | 'history' | 'rejected'
+    const openBatches = new Set();
 
     function archiveCurrentBatch() {
-      let moved = 0;
-      items.forEach(i => {
-        if (!i.archived && !i.rejected) {
-          i.archived = true;
-          moved++;
-        }
+      const toArchive = items.filter(i => !i.archived && !i.rejected);
+      if (toArchive.length === 0) return 0;
+      const batchId = `batch_${Date.now()}`;
+      const batchTime = nowThaiShort();
+      toArchive.forEach(i => {
+        i.archived = true;
+        i.batchId = batchId;
+        i.batchTime = batchTime;
       });
-      if (moved > 0) saveState();
-      return moved;
+      saveState();
+      return toArchive.length;
     }
 
     function saveState() {
@@ -478,6 +503,50 @@
       return items.filter(i => i.rejected);
     }
 
+    function createItemElement(it, idx) {
+      const div = document.createElement('div');
+      div.className = `item ${it.rejected ? 'rejected' : ''}`;
+      div.innerHTML = `
+        <div class="hold-fill"></div>
+        <div class="item-body">
+          <div class="code">
+            <span>${idx + 1}. ${esc(it.code)}</span>
+            ${it.rejected ? '<span class="rej-badge">ไม่อนุมัติ</span>' : ''}
+          </div>
+          <div class="note">${it.source ? `มาจาก: <strong>${esc(it.source)}</strong>` : 'ไม่มีหมายเหตุ'}${it.createdAt ? ` • ${esc(it.createdAt)}` : ''}</div>
+          ${it.rejected && it.rejectReason ? `<div class="rej-reason">หมายเหตุ: ${esc(it.rejectReason)}</div>` : ''}
+        </div>
+        <button type="button" class="del" title="ลบ">&times;</button>
+      `;
+
+      attachLongPress(div, () => {
+        if (!it.rejected) {
+          const reason = prompt(`ทำเครื่องหมาย "${it.code}" เป็น ไม่อนุมัติ (ตัวแดง)\nระบุหมายเหตุ:`, it.rejectReason || 'ไม่มีข้อมูลผู้ใช้บน Thailand Post App');
+          if (reason === null) return;
+          it.rejected = true;
+          it.rejectReason = reason.trim();
+          saveState();
+          renderItems();
+          toast(`ย้าย ${it.code} ไปแท็บ ไม่อนุมัติ แล้ว`);
+        } else {
+          if (!confirm(`ปลดสถานะ "ไม่อนุมัติ" ของ ${it.code} กลับเป็นรายการปกติใช่หรือไม่?`)) return;
+          it.rejected = false;
+          it.rejectReason = '';
+          saveState();
+          renderItems();
+          toast(`ปลดสถานะ ${it.code} กลับเป็นปกติแล้ว`);
+        }
+      });
+
+      div.querySelector('.del').addEventListener('click', (e) => {
+        e.stopPropagation();
+        items = items.filter(x => x !== it);
+        saveState();
+        renderItems();
+      });
+      return div;
+    }
+
     function renderItems() {
       const currentItems = items.filter(i => !i.archived && !i.rejected);
       const historyItems = items.filter(i => i.archived && !i.rejected);
@@ -503,50 +572,54 @@
         return;
       }
 
-      visible.forEach((it, idx) => {
-        const div = document.createElement('div');
-        div.className = `item ${it.rejected ? 'rejected' : ''}`;
-        div.innerHTML = `
-          <div class="hold-fill"></div>
-          <div class="item-body">
-            <div class="code">
-              <span>${idx + 1}. ${esc(it.code)}</span>
-              ${it.rejected ? '<span class="rej-badge">ไม่อนุมัติ</span>' : ''}
-            </div>
-            <div class="note">${it.source ? `มาจาก: <strong>${esc(it.source)}</strong>` : 'ไม่มีหมายเหตุ'}${it.createdAt ? ` • ${esc(it.createdAt)}` : ''}</div>
-            ${it.rejected && it.rejectReason ? `<div class="rej-reason">หมายเหตุ: ${esc(it.rejectReason)}</div>` : ''}
-          </div>
-          <button type="button" class="del" title="ลบ">&times;</button>
-        `;
-
-        // Long-press to toggle rejected (ตัวแดง) / un-reject (ปลด)
-        attachLongPress(div, () => {
-          if (!it.rejected) {
-            const reason = prompt(`ทำเครื่องหมาย "${it.code}" เป็น ไม่อนุมัติ (ตัวแดง)\nระบุหมายเหตุ:`, it.rejectReason || 'ไม่มีข้อมูลผู้ใช้บน Thailand Post App');
-            if (reason === null) return;
-            it.rejected = true;
-            it.rejectReason = reason.trim();
-            saveState();
-            renderItems();
-            toast(`ย้าย ${it.code} ไปแท็บ ไม่อนุมัติ แล้ว`);
-          } else {
-            if (!confirm(`ปลดสถานะ "ไม่อนุมัติ" ของ ${it.code} กลับเป็นรายการปกติใช่หรือไม่?`)) return;
-            it.rejected = false;
-            it.rejectReason = '';
-            saveState();
-            renderItems();
-            toast(`ปลดสถานะ ${it.code} กลับเป็นปกติแล้ว`);
+      if (currentTab === 'history') {
+        // Group history items by batchId (fallback to createdAt for older items)
+        const groups = new Map();
+        visible.forEach(it => {
+          const key = it.batchId || it.createdAt || 'batch_old';
+          if (!groups.has(key)) {
+            groups.set(key, { id: key, time: it.batchTime || it.createdAt || 'ชุดก่อนหน้า', list: [] });
           }
+          groups.get(key).list.push(it);
         });
 
-        div.querySelector('.del').addEventListener('click', (e) => {
-          e.stopPropagation();
-          items = items.filter(x => x !== it);
-          saveState();
-          renderItems();
+        const groupArr = Array.from(groups.values());
+        groupArr.forEach((g, gIdx) => {
+          const isOpen = openBatches.has(g.id);
+          const card = document.createElement('div');
+          card.className = `batch-card ${isOpen ? 'open' : ''}`;
+          card.innerHTML = `
+            <div class="batch-head">
+              <div>
+                <div class="batch-title">📦 ชุดที่ ${groupArr.length - gIdx}</div>
+                <div class="batch-sub">${esc(g.time)}</div>
+              </div>
+              <div class="batch-pill">${g.list.length} หมายเลข ${isOpen ? '▲' : '▼'}</div>
+            </div>
+            <div class="batch-body">
+              <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
+                <button type="button" class="btn btn-outline btn-sm" data-copy-batch>📋 คัดลอกชุดนี้ (${g.list.length})</button>
+              </div>
+              <div class="batch-items"></div>
+            </div>
+          `;
+          card.querySelector('.batch-head').addEventListener('click', () => {
+            if (openBatches.has(g.id)) openBatches.delete(g.id);
+            else openBatches.add(g.id);
+            renderItems();
+          });
+          card.querySelector('[data-copy-batch]').addEventListener('click', (e) => {
+            e.stopPropagation();
+            copyText(g.list.map(x => x.code).join('\n'), `คัดลอก ${g.list.length} รหัสของชุดนี้แล้ว`);
+          });
+          const bodyItems = card.querySelector('.batch-items');
+          g.list.forEach((it, idx) => bodyItems.appendChild(createItemElement(it, idx)));
+          list.appendChild(card);
         });
-        list.appendChild(div);
-      });
+        return;
+      }
+
+      visible.forEach((it, idx) => list.appendChild(createItemElement(it, idx)));
     }
 
     async function copyText(text, okMsg) {
