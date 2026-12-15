@@ -248,7 +248,7 @@
 
       <div id="itemList"></div>
 
-      <button type="button" class="btn btn-navy btn-sm" id="btnCopyCodes" style="width:100%; margin-top:12px;">📋 คัดลอกเฉพาะรหัส THP</button>
+      <button type="button" class="btn btn-navy btn-sm" id="btnCopyCodes" style="width:100%; margin-top:12px;">📋 คัดลอกรหัส THP</button>
       <a href="https://superapp-coupons.thailandpost.co.th/webreport/registerReports.html" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="width:100%; margin-top:8px; text-decoration:none; color:var(--navy);">
         🌐 เปิดเว็บกรอกรายงาน ปณท. ↗
       </a>
@@ -452,6 +452,15 @@
       spin.style.display = 'none';
       document.getElementById('fileInput').value = '';
 
+      const formatDupAlertText = (title) => {
+        const freq = {};
+        dupList.forEach(d => { freq[d.code] = (freq[d.code] || 0) + 1; });
+        return `${title} (${dupList.length} รายการ):\n\n` + dupList.map((d, idx) => {
+          const star = freq[d.code] > 1 ? ' * (ซ้ำกันในชุดนี้)' : '';
+          return `${idx + 1}. ${d.code}${d.source ? ` (${d.source})` : ''}${d.rejected ? ' [ไม่อนุมัติ]' : ''}${star}`;
+        }).join('\n');
+      };
+
       if (dupList.length > 0 && added === 0) {
         const d0 = dupList[0];
         bar.className = 'ocr-bar show danger';
@@ -460,7 +469,7 @@
         } else {
           msg.innerHTML = `⚠️ พบเลขซ้ำ <strong>${dupList.length} รายการ</strong> (เช่น ${esc(d0.code)} และอีก ${dupList.length - 1} รหัส) <button type="button" id="btnShowDups" style="margin-left:6px; background:#fff; color:#991b1b; border:1px solid #fca5a5; border-radius:6px; padding:2px 8px; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">ดูทั้งหมด ▸</button>`;
           document.getElementById('btnShowDups').addEventListener('click', () => {
-            alert(`รายการเลขซ้ำทั้งหมด (${dupList.length} รายการ):\n\n` + dupList.map((d, idx) => `${idx + 1}. ${d.code}${d.source ? ` (${d.source})` : ''}${d.rejected ? ' [ไม่อนุมัติ]' : ''}`).join('\n'));
+            alert(formatDupAlertText('รายการเลขซ้ำทั้งหมด'));
           });
         }
         toast(`⚠️ พบเลขซ้ำ ${dupList.length} รายการ`);
@@ -469,7 +478,7 @@
         if (dupList.length > 0) {
           msg.innerHTML = `✅ เพิ่มใหม่ ${added} รหัส • ซ้ำ ${dupList.length} รหัส` + (failed ? ` • อ่านไม่ชัด ${failed}` : '') + ` <button type="button" id="btnShowDups" style="margin-left:6px; background:#fff; color:#166534; border:1px solid #86efac; border-radius:6px; padding:2px 8px; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">ดูเลขซ้ำ ▸</button>`;
           document.getElementById('btnShowDups').addEventListener('click', () => {
-            alert(`รายการเลขซ้ำที่ข้ามไป (${dupList.length} รายการ):\n\n` + dupList.map((d, idx) => `${idx + 1}. ${d.code}${d.source ? ` (${d.source})` : ''}`).join('\n'));
+            alert(formatDupAlertText('รายการเลขซ้ำที่ข้ามไป'));
           });
         } else {
           msg.textContent = `✅ เพิ่มลงลิสต์แล้ว ${added} รหัส` + (failed ? ` • อ่านไม่ชัด ${failed}` : '');
