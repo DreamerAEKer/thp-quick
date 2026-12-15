@@ -455,11 +455,25 @@
       if (dupList.length > 0 && added === 0) {
         const d0 = dupList[0];
         bar.className = 'ocr-bar show danger';
-        msg.textContent = `⚠️ เลขซ้ำ! ${d0.code} เคยลงไปแล้ว${d0.source ? ` (มาจาก: ${d0.source})` : ''}${d0.rejected ? ' [ไม่อนุมัติ]' : ''}`;
+        if (dupList.length === 1) {
+          msg.innerHTML = `⚠️ พบเลขซ้ำ 1 รายการ: <strong>${esc(d0.code)}</strong>${d0.source ? ` (${esc(d0.source)})` : ''}`;
+        } else {
+          msg.innerHTML = `⚠️ พบเลขซ้ำ <strong>${dupList.length} รายการ</strong> (เช่น ${esc(d0.code)} และอีก ${dupList.length - 1} รหัส) <button type="button" id="btnShowDups" style="margin-left:6px; background:#fff; color:#991b1b; border:1px solid #fca5a5; border-radius:6px; padding:2px 8px; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">ดูทั้งหมด ▸</button>`;
+          document.getElementById('btnShowDups').addEventListener('click', () => {
+            alert(`รายการเลขซ้ำทั้งหมด (${dupList.length} รายการ):\n\n` + dupList.map((d, idx) => `${idx + 1}. ${d.code}${d.source ? ` (${d.source})` : ''}${d.rejected ? ' [ไม่อนุมัติ]' : ''}`).join('\n'));
+          });
+        }
         toast(`⚠️ พบเลขซ้ำ ${dupList.length} รายการ`);
       } else if (added > 0) {
         bar.className = 'ocr-bar show ok';
-        msg.textContent = `✅ เพิ่มลงลิสต์แล้ว ${added} รหัส` + (dupList.length ? ` • ซ้ำ ${dupList.length}` : '') + (failed ? ` • อ่านไม่ชัด ${failed}` : '');
+        if (dupList.length > 0) {
+          msg.innerHTML = `✅ เพิ่มใหม่ ${added} รหัส • ซ้ำ ${dupList.length} รหัส` + (failed ? ` • อ่านไม่ชัด ${failed}` : '') + ` <button type="button" id="btnShowDups" style="margin-left:6px; background:#fff; color:#166534; border:1px solid #86efac; border-radius:6px; padding:2px 8px; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">ดูเลขซ้ำ ▸</button>`;
+          document.getElementById('btnShowDups').addEventListener('click', () => {
+            alert(`รายการเลขซ้ำที่ข้ามไป (${dupList.length} รายการ):\n\n` + dupList.map((d, idx) => `${idx + 1}. ${d.code}${d.source ? ` (${d.source})` : ''}`).join('\n'));
+          });
+        } else {
+          msg.textContent = `✅ เพิ่มลงลิสต์แล้ว ${added} รหัส` + (failed ? ` • อ่านไม่ชัด ${failed}` : '');
+        }
         toast(`เพิ่ม ${added} รหัสเรียบร้อย`);
       } else {
         bar.className = 'ocr-bar show warn';
